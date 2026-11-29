@@ -7,7 +7,7 @@ Cronos es una aplicación nativa para Android que registra el tiempo que dedicas
 - Crea, edita y elimina actividades y categorías. Personaliza nombre, color e icono de cada actividad y añade metas de horas.
 - Inicia y detén cronómetros desde **Inicio**. Los cronómetros se guardan en el dispositivo y siguen contando aunque cierres la aplicación o reinicies el teléfono. En **Ajustes** puedes permitir varios cronómetros a la vez y activar un aviso opcional mientras registras tiempo.
 - Consulta, añade, corrige y elimina sesiones en **Sesiones**, con selectores de fecha y hora y una nota opcional.
-- Consulta totales, tendencias y distribución por actividad o categoría para distintos periodos en **Datos**. Las sesiones que cruzan medianoche se reparten entre los días según el tiempo real en cada uno.
+- Consulta totales, tendencias y distribución por actividad o categoría para distintos periodos en **Estadísticas**. Las sesiones que cruzan medianoche se reparten entre los días según el tiempo real en cada uno.
 - Explora los últimos 12 meses en **Calendario** y revisa tu progreso y tus rachas en **Metas**.
 - Exporta sesiones a CSV o guarda una copia JSON completa en **Ajustes**. Puedes mover la copia manualmente a otro dispositivo. Restaurarla reemplaza los datos locales tras pedir confirmación. No hay sincronización automática.
 

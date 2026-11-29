@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
@@ -36,7 +35,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -55,9 +57,29 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private val barChart = ImageVector.Builder("BarChart", 24.dp, 24.dp, 24f, 24f).apply {
+    path(fill = SolidColor(Color.Black)) {
+        moveTo(4f, 13f)
+        horizontalLineTo(8f)
+        verticalLineTo(20f)
+        horizontalLineTo(4f)
+        close()
+        moveTo(10f, 4f)
+        horizontalLineTo(14f)
+        verticalLineTo(20f)
+        horizontalLineTo(10f)
+        close()
+        moveTo(16f, 9f)
+        horizontalLineTo(20f)
+        verticalLineTo(20f)
+        horizontalLineTo(16f)
+        close()
+    }
+}.build()
+
 private enum class Screen(val label: String, val icon: ImageVector) {
     HOME("Inicio", Icons.Default.Home),
-    STATS("Datos", Icons.Default.Build),
+    STATS("Estadísticas", barChart),
     CALENDAR("Calendario", Icons.Default.DateRange),
     GOALS("Metas", Icons.Default.Star),
     SESSIONS("Sesiones", Icons.Default.List),
