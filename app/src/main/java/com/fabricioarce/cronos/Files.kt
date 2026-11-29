@@ -1,0 +1,73 @@
+package com.fabricioarce.cronos
+
+import java.io.Writer
+import java.time.Instant
+import kotlinx.serialization.json.Json
+
+object BackupFiles {
+    private val json = Json { prettyPrint = true; encodeDefaults = true; ignoreUnknownKeys = true }
+
+    fun encode(backup: Backup): String = json.encodeToString(backup)
+
+    fun decode(source: String): Backup {
+        val root = json.parseToJsonElement(source)
+        val fields = root as? kotlinx.serialization.json.JsonObject
+        require(fields != null && fields.keys.containsAll(
+            setOf("version", "categories", "activities", "sessions", "preferences"),
+        )) { "El archivo no es una copia de Cronos." }
+        return json.decodeFromString<Backup>(source).also(::validate)
+    }
+
+    fun validate(backup: Backup) {
+        require(backup.version == 1) { "La versión de la copia no es compatible." }
+        val categories = backup.categories.map { it.id }.toSet()
+        val activities = backup.activities.map { it.id }.toSet()
+        require(categories.size == backup.categories.size && activities.size == backup.activities.size)
+        require(backup.sessions.map { it.id }.toSet().size == backup.sessions.size)
+        require(backup.categories.all { it.id.isNotBlank() && it.name.isNotBlank() })
+        require(backup.activities.all {
+            it.id.isNotBlank() && it.name.isNotBlank() &&
+                (it.categoryId == null || it.categoryId in categories) &&
+                (it.dailyMinutes == null || it.dailyMinutes in 1..1440) &&
+                (it.weeklyMinutes == null || it.weeklyMinutes in 1..10080)
+        })
+        require(backup.sessions.all {
+            it.id.isNotBlank() && it.activityId in activities &&
+                (it.endTime == null || it.endTime > it.startTime)
+        })
+        require(backup.sessions.filter { it.endTime == null }.groupBy { it.activityId }
+            .values.all { it.size == 1 })
+        require(backup.preferences.concurrent || backup.sessions.count { it.endTime == null } <= 1)
+        require(backup.preferences.id == 0 && backup.preferences.weekStart in 1..7)
+    }
+}
+
+object CsvFiles {
+    fun write(backup: Backup, output: Writer) {
+        val activities = backup.activities.associateBy { it.id }
+        val categories = backup.categories.associateBy { it.id }
+        fun row(vararg values: String) {
+            output.write(values.joinToString(",", transform = ::escape))
+            output.write("\r\n")
+        }
+        row("Actividad", "Categoría", "Inicio (UTC)", "Fin (UTC)", "Duración (segundos)", "Nota")
+        backup.sessions.forEach { session ->
+            val activity = activities[session.activityId]
+            row(
+                activity?.name.orEmpty(),
+                categories[activity?.categoryId]?.name.orEmpty(),
+                Instant.ofEpochMilli(session.startTime).toString(),
+                session.endTime?.let { Instant.ofEpochMilli(it).toString() }.orEmpty(),
+                session.endTime?.let { ((it - session.startTime) / 1000).toString() }.orEmpty(),
+                session.note,
+            )
+        }
+    }
+
+    private fun escape(value: String): String {
+        val escaped = if (value.trimStart().firstOrNull() in listOf('=', '+', '-', '@')) "'$value" else value
+        return if (escaped.any { it == ',' || it == '"' || it == '\r' || it == '\n' }) {
+            "\"" + escaped.replace("\"", "\"\"") + "\""
+        } else escaped
+    }
+}

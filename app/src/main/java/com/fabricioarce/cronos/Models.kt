@@ -1,0 +1,68 @@
+package com.fabricioarce.cronos
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
+
+@Serializable
+@Entity(tableName = "categories")
+data class Category(@PrimaryKey val id: String, val name: String, val color: Long)
+
+@Serializable
+@Entity(
+    tableName = "activities",
+    foreignKeys = [ForeignKey(
+        entity = Category::class, parentColumns = ["id"], childColumns = ["categoryId"],
+        onDelete = ForeignKey.SET_NULL,
+    )],
+    indices = [Index("categoryId")],
+)
+data class Activity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val color: Long,
+    val icon: String,
+    val categoryId: String? = null,
+    val dailyMinutes: Int? = null,
+    val weeklyMinutes: Int? = null,
+)
+
+@Serializable
+@Entity(
+    tableName = "sessions",
+    foreignKeys = [ForeignKey(
+        entity = Activity::class, parentColumns = ["id"], childColumns = ["activityId"],
+        onDelete = ForeignKey.CASCADE,
+    )],
+    indices = [Index("activityId")],
+)
+data class Session(
+    @PrimaryKey val id: String,
+    val activityId: String,
+    val startTime: Long,
+    val endTime: Long? = null,
+    val note: String = "",
+)
+
+enum class AppTheme { SYSTEM, LIGHT, DARK }
+
+@Serializable
+@Entity(tableName = "preferences")
+data class Preferences(
+    @PrimaryKey val id: Int = 0,
+    val weekStart: Int = 1,
+    val concurrent: Boolean = false,
+    val theme: AppTheme = AppTheme.SYSTEM,
+    val notification: Boolean = false,
+)
+
+@Serializable
+data class Backup(
+    val version: Int = 1,
+    val categories: List<Category> = emptyList(),
+    val activities: List<Activity> = emptyList(),
+    val sessions: List<Session> = emptyList(),
+    val preferences: Preferences = Preferences(),
+)
