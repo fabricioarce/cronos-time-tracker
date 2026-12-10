@@ -48,8 +48,9 @@ private fun Long.local() = Instant.ofEpochMilli(this).atZone(ZoneId.systemDefaul
 private fun Long.dateTime() = local().format(DateTimeFormatter.ofPattern("d MMM yy · HH:mm", spanish))
 
 internal fun ZonedDateTime.withPickerSelection(date: LocalDate, hour: Int, minute: Int): Long {
-    if (date == toLocalDate() && hour == this.hour && minute == this.minute) return toInstant().toEpochMilli()
-    return ZonedDateTime.ofLocal(date.atTime(hour, minute), zone, offset).toInstant().toEpochMilli()
+    val selected = if (hour == this.hour && minute == this.minute) date.atTime(toLocalTime())
+        else date.atTime(hour, minute)
+    return ZonedDateTime.ofLocal(selected, zone, offset).toInstant().toEpochMilli()
 }
 
 @Composable
