@@ -2,6 +2,7 @@ package com.fabricioarce.cronos
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -113,6 +115,15 @@ private fun Cronos(model: CronosViewModel) {
         AppTheme.DARK -> true
         AppTheme.LIGHT -> false
         else -> isSystemInDarkTheme()
+    }
+    val window = LocalActivity.current?.window
+    LaunchedEffect(window, useDark) {
+        if (window != null) {
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                isAppearanceLightStatusBars = !useDark
+                isAppearanceLightNavigationBars = !useDark
+            }
+        }
     }
     val notifications = remember { SnackbarHostState() }
     LaunchedEffect(model) { model.notices.collect { notifications.showSnackbar(it) } }
