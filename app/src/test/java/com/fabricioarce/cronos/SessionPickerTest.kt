@@ -9,21 +9,34 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SessionPickerTest {
-    @Test fun changingDatePreservesSubMinuteDuration() {
+    @Test fun confirmingUnchangedSelectionPreservesSubMinuteDuration() {
         val start = ZonedDateTime.parse("2026-12-10T09:03:12.345Z")
         val end = ZonedDateTime.parse("2026-12-10T09:03:40.678Z")
-        val date = start.toLocalDate().plusDays(1)
+        val date = start.toLocalDate()
         val newStart = start.withPickerSelection(date, 9, 3)
         val newEnd = end.withPickerSelection(date, 9, 3)
-        assertEquals(Instant.parse("2026-12-11T09:03:12.345Z").toEpochMilli(), newStart)
+        assertEquals(start.toInstant().toEpochMilli(), newStart)
         assertEquals(28_333L, newEnd - newStart)
     }
 
-    @Test fun changingTimePreservesPrecisionAndOffsetDuringOverlap() {
+    @Test fun changingTimeResetsSubMinutePrecisionAndKeepsOffsetDuringOverlap() {
         val zone = ZoneId.of("America/New_York")
         val original = Instant.parse("2026-11-01T06:15:16.789Z").atZone(zone)
         val edited = original.withPickerSelection(original.toLocalDate(), 1, 45)
-        assertEquals(Instant.parse("2026-11-01T06:45:16.789Z").toEpochMilli(), edited)
+        assertEquals(Instant.parse("2026-11-01T06:45:00Z").toEpochMilli(), edited)
+    }
+
+    @Test fun changingDateResetsSubMinutePrecision() {
+        val original = ZonedDateTime.parse("2026-12-10T09:03:12.345Z")
+        val edited = original.withPickerSelection(original.toLocalDate().plusDays(1), 9, 3)
+        assertEquals(Instant.parse("2026-12-11T09:03:00Z").toEpochMilli(), edited)
+    }
+
+    @Test fun movingStartIntoEndMinuteDoesNotCarryLaterHiddenSeconds() {
+        val start = ZonedDateTime.parse("2026-12-10T09:03:50.345Z")
+        val end = Instant.parse("2026-12-10T09:04:20.678Z")
+        val edited = start.withPickerSelection(start.toLocalDate(), 9, 4)
+        assertEquals(20_678L, end.toEpochMilli() - edited)
     }
 
     @Test fun unchangedMinuteKeepsManualEntryOnMinuteBoundary() {
