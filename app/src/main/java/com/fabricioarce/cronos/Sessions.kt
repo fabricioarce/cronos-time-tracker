@@ -134,7 +134,10 @@ private fun DateTimeField(label: String, value: Long, onValue: (Long) -> Unit) {
             OutlinedButton(onClick = {
                 DatePickerDialog(context, { _, year, month, day ->
                     update(LocalDate.of(year, month + 1, day), dateTime.hour, dateTime.minute)
-                }, dateTime.year, dateTime.monthValue - 1, dateTime.dayOfMonth).show()
+                }, dateTime.year, dateTime.monthValue - 1, dateTime.dayOfMonth).apply {
+                    datePicker.dispatchConfigurationChanged(context.resources.configuration)
+                    show()
+                }
             }) { Text(dateTime.toLocalDate().formatted("d MMM yyyy")) }
             OutlinedButton(onClick = {
                 TimePickerDialog(context, { _, hour, minute ->
