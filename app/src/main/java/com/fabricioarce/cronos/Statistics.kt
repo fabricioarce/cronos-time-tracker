@@ -173,7 +173,7 @@ fun Statistics(document: Backup, stats: TimeStats) {
             }
             Panel(Modifier.weight(1f)) {
                 Eyebrow("MEDIA DIARIA"); SectionTitle(duration(total / range.days))
-                Muted("${range.days} días del periodo")
+                Muted(if (range.days == 1L) "1 día del periodo" else "${range.days} días del periodo")
             }
         }
         TrendChart(bars(period, range, daily.dayTotals(), document.sessions, stats))
