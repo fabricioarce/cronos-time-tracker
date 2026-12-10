@@ -1,9 +1,7 @@
 package com.fabricioarce.cronos
 
 import android.Manifest
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -61,6 +61,10 @@ private fun SwitchRow(name: String, detail: String, enabled: Boolean, change: (B
 fun Settings(document: Backup, model: CronosViewModel, back: () -> Unit) {
     val context = LocalContext.current
     val preferences = document.preferences
+    var notificationPermission by remember(context) { mutableStateOf(hasTimerNotificationPermission(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        notificationPermission = hasTimerNotificationPermission(context)
+    }
     var editing by remember { mutableStateOf<Category?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<Category?>(null) }
@@ -74,7 +78,9 @@ fun Settings(document: Backup, model: CronosViewModel, back: () -> Unit) {
     }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { incoming = it }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        notificationPermission = granted
         model.preferences { it.copy(notification = granted) }
+        if (granted && preferences.notification) updateTimerNotification(context, document)
     }
     Page {
         PageHeading("PREFERENCIAS  /  CRONOS", "Ajustes", "Tu tiempo, a tu manera.") {
@@ -92,9 +98,10 @@ fun Settings(document: Backup, model: CronosViewModel, back: () -> Unit) {
                 if (!enabled && document.sessions.count { it.endTime == null } > 1) singleTimerConfirmation = true
                 else model.preferences { it.copy(concurrent = enabled) }
             }
-            SwitchRow("Aviso de cronómetro", "Muestra un aviso opcional mientras registras tiempo.", preferences.notification) { enabled ->
-                if (enabled && Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-                    PackageManager.PERMISSION_GRANTED) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            val notificationDetail = if (notificationPermission) "Muestra un aviso opcional mientras registras tiempo."
+                else "Se necesita permiso para mostrar notificaciones."
+            SwitchRow("Aviso de cronómetro", notificationDetail, preferences.notification && notificationPermission) { enabled ->
+                if (enabled && !hasTimerNotificationPermission(context)) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                 else model.preferences { it.copy(notification = enabled) }
             }
         }

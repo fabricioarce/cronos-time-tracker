@@ -13,6 +13,10 @@ import android.os.Build
 private const val CHANNEL = "timer"
 private const val NOTIFICATION_ID = 1
 
+internal fun hasTimerNotificationPermission(context: Context): Boolean =
+    Build.VERSION.SDK_INT < 33 ||
+        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
 fun updateTimerNotification(context: Context, document: Backup) {
     val manager = context.getSystemService(NotificationManager::class.java)
     val running = document.sessions.filter { it.endTime == null }
@@ -20,8 +24,7 @@ fun updateTimerNotification(context: Context, document: Backup) {
         manager.cancel(NOTIFICATION_ID)
         return
     }
-    if (Build.VERSION.SDK_INT >= 33 &&
-        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+    if (!hasTimerNotificationPermission(context)) return
     manager.createNotificationChannel(NotificationChannel(CHANNEL, "Cronómetros activos", NotificationManager.IMPORTANCE_LOW))
     val lead = running.minBy { it.startTime }
     val caption = if (running.size == 1) document.activities.firstOrNull { it.id == lead.activityId }?.name
