@@ -2,9 +2,9 @@ package com.fabricioarce.cronos
 
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
-import android.content.Context
 import android.content.res.Configuration
 import android.view.ContextThemeWrapper
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -35,7 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.Instant
@@ -112,14 +111,14 @@ fun Sessions(document: Backup, now: Long, model: CronosViewModel) {
     }
 }
 
-private fun pickerContext(context: Context): Context {
-    val config = Configuration(context.resources.configuration).apply { setLocale(spanish) }
-    return ContextThemeWrapper(context.createConfigurationContext(config), android.R.style.Theme_Material_Light_Dialog_Alert)
-}
-
 @Composable
 private fun DateTimeField(label: String, value: Long, onValue: (Long) -> Unit) {
-    val context = LocalContext.current
+    val activity = checkNotNull(LocalActivity.current)
+    val context = remember(activity) {
+        ContextThemeWrapper(activity, android.R.style.Theme_Material_Light_Dialog_Alert).apply {
+            applyOverrideConfiguration(Configuration().apply { setLocale(spanish) })
+        }
+    }
     val dateTime = value.local()
     fun update(date: LocalDate, hour: Int, minute: Int) {
         val local = date.atTime(hour, minute)
@@ -129,12 +128,12 @@ private fun DateTimeField(label: String, value: Long, onValue: (Long) -> Unit) {
         Muted(label)
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             OutlinedButton(onClick = {
-                DatePickerDialog(pickerContext(context), { _, year, month, day ->
+                DatePickerDialog(context, { _, year, month, day ->
                     update(LocalDate.of(year, month + 1, day), dateTime.hour, dateTime.minute)
                 }, dateTime.year, dateTime.monthValue - 1, dateTime.dayOfMonth).show()
             }) { Text(dateTime.toLocalDate().formatted("d MMM yyyy")) }
             OutlinedButton(onClick = {
-                TimePickerDialog(pickerContext(context), { _, hour, minute ->
+                TimePickerDialog(context, { _, hour, minute ->
                     update(dateTime.toLocalDate(), hour, minute)
                 }, dateTime.hour, dateTime.minute, true).show()
             }) { Text(dateTime.format(DateTimeFormatter.ofPattern("HH:mm", spanish))) }
