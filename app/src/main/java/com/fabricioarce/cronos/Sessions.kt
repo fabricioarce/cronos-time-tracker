@@ -47,6 +47,9 @@ private fun Long.local() = Instant.ofEpochMilli(this).atZone(ZoneId.systemDefaul
 
 private fun Long.dateTime() = local().format(DateTimeFormatter.ofPattern("d MMM yy · HH:mm", spanish))
 
+internal fun ZonedDateTime.withPickerSelection(date: LocalDate, hour: Int, minute: Int): Long =
+    ZonedDateTime.ofLocal(date.atTime(hour, minute, second, nano), zone, offset).toInstant().toEpochMilli()
+
 @Composable
 fun Sessions(document: Backup, now: Long, model: CronosViewModel) {
     var editing by remember { mutableStateOf<Session?>(null) }
@@ -121,8 +124,7 @@ private fun DateTimeField(label: String, value: Long, onValue: (Long) -> Unit) {
     }
     val dateTime = value.local()
     fun update(date: LocalDate, hour: Int, minute: Int) {
-        val local = date.atTime(hour, minute)
-        onValue(ZonedDateTime.ofLocal(local, dateTime.zone, dateTime.offset).toInstant().toEpochMilli())
+        onValue(dateTime.withPickerSelection(date, hour, minute))
     }
     Column {
         Muted(label)
