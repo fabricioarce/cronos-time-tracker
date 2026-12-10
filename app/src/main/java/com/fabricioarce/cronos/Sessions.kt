@@ -74,8 +74,8 @@ fun Sessions(document: Backup, now: Long, model: CronosViewModel) {
                 else "No hay sesiones con este filtro. Puedes añadir una manualmente.")
         }
         sessions.groupBy { it.startTime.local().toLocalDate() }.forEach { (date, group) ->
-            item(key = "date-$date") { Eyebrow(date.formatted("EEEE d 'de' MMMM · yyyy").uppercase(spanish)) }
-            items(group, key = { it.id }) { session ->
+            item(key = "header-$date") { Eyebrow(date.formatted("EEEE d 'de' MMMM · yyyy").uppercase(spanish)) }
+            items(group, key = { "session-${it.id}" }) { session ->
                 val activity = activities[session.activityId]
                 val active = session.endTime == null
                 Panel {
