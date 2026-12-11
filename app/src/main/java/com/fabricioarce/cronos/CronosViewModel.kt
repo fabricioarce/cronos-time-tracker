@@ -57,6 +57,7 @@ class CronosViewModel(private val app: Application) : AndroidViewModel(app) {
     fun deleteActivity(id: String) = operate { repository.deleteActivity(id) }
     fun deleteSession(id: String) = operate { repository.deleteSession(id) }
     fun timer(activityId: String) = operate { repository.toggleTimer(activityId, System.currentTimeMillis()) }
+    fun pause(sessionId: String) = operate { repository.togglePause(sessionId, System.currentTimeMillis()) }
     fun preferences(change: (Preferences) -> Preferences) = operate {
         repository.updatePreferences(System.currentTimeMillis(), change)
     }

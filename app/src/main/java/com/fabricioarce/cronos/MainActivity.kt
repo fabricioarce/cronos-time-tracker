@@ -166,7 +166,7 @@ private fun Cronos(model: CronosViewModel) {
                 }
             },
         ) { padding ->
-            val stats = TimeStats(ZoneId.systemDefault(), now)
+            val stats = TimeStats(ZoneId.systemDefault(), now, document.pausesBySession)
             NavHost(nav, Screen.HOME.name, Modifier.padding(padding)) {
                 composable(Screen.HOME.name) {
                     Dashboard(document, stats, now, model) {

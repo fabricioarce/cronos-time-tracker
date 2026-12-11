@@ -46,6 +46,22 @@ data class Session(
     val note: String = "",
 )
 
+@Serializable
+@Entity(
+    tableName = "session_pauses",
+    foreignKeys = [ForeignKey(
+        entity = Session::class, parentColumns = ["id"], childColumns = ["sessionId"],
+        onDelete = ForeignKey.CASCADE,
+    )],
+    indices = [Index("sessionId")],
+)
+data class SessionPause(
+    @PrimaryKey val id: String,
+    val sessionId: String,
+    val startTime: Long,
+    val endTime: Long? = null,
+)
+
 enum class AppTheme { SYSTEM, LIGHT, DARK }
 
 @Serializable
@@ -65,4 +81,7 @@ data class Backup(
     val activities: List<Activity> = emptyList(),
     val sessions: List<Session> = emptyList(),
     val preferences: Preferences = Preferences(),
-)
+    val pauses: List<SessionPause> = emptyList(),
+) {
+    val pausesBySession by lazy { pauses.groupBy { it.sessionId } }
+}

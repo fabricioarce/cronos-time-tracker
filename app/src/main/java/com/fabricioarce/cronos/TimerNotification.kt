@@ -26,7 +26,11 @@ fun updateTimerNotification(context: Context, document: Backup) {
     }
     if (!hasTimerNotificationPermission(context)) return
     manager.createNotificationChannel(NotificationChannel(CHANNEL, "Cronómetros activos", NotificationManager.IMPORTANCE_LOW))
-    val lead = running.minBy { it.startTime }
+    val active = running.filter { session -> document.pausesBySession[session.id].orEmpty().none { it.endTime == null } }
+    val lead = (active.ifEmpty { running }).minBy { it.startTime }
+    val paused = running.size - active.size
+    val now = System.currentTimeMillis()
+    val elapsed = lead.activeMillis(document.pausesBySession[lead.id].orEmpty(), now)
     val caption = if (running.size == 1) document.activities.firstOrNull { it.id == lead.activityId }?.name
         ?: "Actividad en curso" else "${running.size} actividades en curso"
     val launch = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java)
@@ -34,9 +38,14 @@ fun updateTimerNotification(context: Context, document: Backup) {
     manager.notify(NOTIFICATION_ID, Notification.Builder(context, CHANNEL)
         .setSmallIcon(R.drawable.ic_cronos)
         .setContentTitle(caption)
-        .setContentText("Toca para abrir Cronos")
-        .setWhen(lead.startTime)
-        .setUsesChronometer(true)
+        .setContentText(when {
+            active.isEmpty() -> "En pausa · ${clock(elapsed)}"
+            paused > 0 -> "En pausa: $paused"
+            else -> "Toca para abrir Cronos"
+        })
+        .setWhen(now - elapsed)
+        .setShowWhen(active.isNotEmpty())
+        .setUsesChronometer(active.isNotEmpty())
         .setOnlyAlertOnce(true)
         .setOngoing(true)
         .setContentIntent(launch)

@@ -39,6 +39,21 @@ object BackupFiles {
             .values.all { it.size == 1 })
         require(backup.preferences.concurrent || backup.sessions.count { it.endTime == null } <= 1)
         require(backup.preferences.id == 0 && backup.preferences.weekStart in 1..7)
+        val sessions = backup.sessions.associateBy { it.id }
+        require(backup.pauses.map { it.id }.toSet().size == backup.pauses.size)
+        backup.pausesBySession.forEach { (id, pauses) ->
+            val session = requireNotNull(sessions[id])
+            var earliest = session.startTime
+            pauses.sortedBy { it.startTime }.forEachIndexed { index, pause ->
+                require(pause.id.isNotBlank() && pause.startTime >= earliest)
+                val end = pause.endTime
+                if (end == null) require(session.endTime == null && index == pauses.lastIndex)
+                else {
+                    require(end > pause.startTime && (session.endTime == null || end <= session.endTime))
+                    earliest = end
+                }
+            }
+        }
     }
 }
 
@@ -50,16 +65,18 @@ object CsvFiles {
             output.write(values.joinToString(",", transform = ::escape))
             output.write("\r\n")
         }
-        row("Actividad", "Categoría", "Inicio (UTC)", "Fin (UTC)", "Duración (segundos)", "Nota")
+        row("Actividad", "Categoría", "Inicio (UTC)", "Fin (UTC)", "Duración (segundos)", "Nota", "Pausa (segundos)")
         backup.sessions.forEach { session ->
             val activity = activities[session.activityId]
+            val pauses = backup.pausesBySession[session.id].orEmpty()
             row(
                 activity?.name.orEmpty(),
                 categories[activity?.categoryId]?.name.orEmpty(),
                 Instant.ofEpochMilli(session.startTime).toString(),
                 session.endTime?.let { Instant.ofEpochMilli(it).toString() }.orEmpty(),
-                session.endTime?.let { ((it - session.startTime) / 1000).toString() }.orEmpty(),
+                session.endTime?.let { (session.activeMillis(pauses, it) / 1000).toString() }.orEmpty(),
                 session.note,
+                session.endTime?.let { (session.pausedMillis(pauses, it) / 1000).toString() }.orEmpty(),
             )
         }
     }

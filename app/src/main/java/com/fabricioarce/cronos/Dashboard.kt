@@ -77,13 +77,18 @@ fun Dashboard(document: Backup, stats: TimeStats, now: Long, model: CronosViewMo
         if (document.activities.isEmpty()) EmptyPanel("Crea una actividad para iniciar tu primer cronómetro.")
         document.activities.forEach { activity ->
             val session = running[activity.id]
+            val pauses = document.pausesBySession[session?.id].orEmpty()
+            val paused = pauses.any { it.endTime == null }
             Panel {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ActivityMark(activity)
                     Column(Modifier.weight(1f)) {
                         SectionTitle(activity.name)
-                        Muted(session?.let { clock(now - it.startTime) }
+                        Muted(session?.let {
+                            val elapsed = clock(it.activeMillis(pauses, now))
+                            if (paused) "En pausa · $elapsed" else elapsed
+                        }
                             ?: categories[activity.categoryId]?.name.orEmpty().ifEmpty { "Sin categoría" })
                     }
                     IconButton(onClick = { editing = activity; showEditor = true }) {
@@ -97,6 +102,9 @@ fun Dashboard(document: Backup, stats: TimeStats, now: Long, model: CronosViewMo
                             )
                         }
                     }
+                }
+                if (session != null) TextButton(onClick = { model.pause(session.id) }) {
+                    Text(if (paused) "Reanudar" else "Pausar")
                 }
                 activity.dailyMinutes?.let { GoalBar("Meta diaria", today.getOrDefault(activity.id, 0), it) }
                 activity.weeklyMinutes?.let { GoalBar("Meta semanal", week.getOrDefault(activity.id, 0), it) }

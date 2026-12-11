@@ -37,11 +37,30 @@ class FilesTest {
         val output = StringWriter()
         CsvFiles.write(data, output)
         assertTrue(output.toString().contains(
-            "\"Kotlin, \"\"Compose\"\"\",Estudio,1970-01-01T00:00:01Z,1970-01-01T00:01:01Z,60,\"nota\nnueva\"\r\n",
+            "\"Kotlin, \"\"Compose\"\"\",Estudio,1970-01-01T00:00:01Z,1970-01-01T00:01:01Z,60,\"nota\nnueva\",0\r\n",
         ))
-        assertTrue(output.toString().endsWith("1970-01-01T00:01:40Z,,,\r\n"))
+        assertTrue(output.toString().endsWith("1970-01-01T00:01:40Z,,,,\r\n"))
         val empty = StringWriter()
         CsvFiles.write(Backup(), empty)
-        assertEquals("Actividad,Categoría,Inicio (UTC),Fin (UTC),Duración (segundos),Nota\r\n", empty.toString())
+        assertEquals("Actividad,Categoría,Inicio (UTC),Fin (UTC),Duración (segundos),Nota,Pausa (segundos)\r\n", empty.toString())
+    }
+
+    @Test fun backupAndCsvPreservePausesAndNetDuration() {
+        val backup = data.copy(pauses = listOf(SessionPause("p", "s", 10_000, 20_000), SessionPause("o", "r", 101_000)))
+        assertEquals(backup, BackupFiles.decode(BackupFiles.encode(backup)))
+        val output = StringWriter()
+        CsvFiles.write(backup, output)
+        assertTrue(output.toString().contains(",50,\"nota\nnueva\",10\r\n"))
+    }
+
+    @Test fun readsOriginalBackupWithoutPauses() {
+        val backup = BackupFiles.decode("""{"version":1,"categories":[],"activities":[],"sessions":[],"preferences":{}}""")
+        assertEquals(Backup(), backup)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsOverlappingPauses() {
+        BackupFiles.validate(data.copy(pauses = listOf(SessionPause("p", "s", 2_000, 4_000),
+            SessionPause("o", "s", 3_000, 5_000))))
     }
 }
