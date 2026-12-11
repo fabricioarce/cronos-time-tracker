@@ -3,23 +3,32 @@ package com.fabricioarce.cronos
 import java.io.Writer
 import java.time.Instant
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
+
+internal class UnsupportedBackupVersion : IllegalArgumentException("La versión de la copia no es compatible.")
 
 object BackupFiles {
     private val json = Json { prettyPrint = true; encodeDefaults = true; ignoreUnknownKeys = true }
 
-    fun encode(backup: Backup): String = json.encodeToString(backup)
+    fun encode(backup: Backup): String = json.encodeToString(backup.copy(version = BACKUP_VERSION))
 
     fun decode(source: String): Backup {
-        val root = json.parseToJsonElement(source)
-        val fields = root as? kotlinx.serialization.json.JsonObject
+        val fields = json.parseToJsonElement(source) as? JsonObject
+        (fields?.get("version") as? JsonPrimitive)?.intOrNull?.let(::validateVersion)
         require(fields != null && fields.keys.containsAll(
             setOf("version", "categories", "activities", "sessions", "preferences"),
         )) { "El archivo no es una copia de Cronos." }
         return json.decodeFromString<Backup>(source).also(::validate)
     }
 
+    private fun validateVersion(version: Int) {
+        if (version !in 1..BACKUP_VERSION) throw UnsupportedBackupVersion()
+    }
+
     fun validate(backup: Backup) {
-        require(backup.version == 1) { "La versión de la copia no es compatible." }
+        validateVersion(backup.version)
         val categories = backup.categories.map { it.id }.toSet()
         val activities = backup.activities.map { it.id }.toSet()
         require(categories.size == backup.categories.size && activities.size == backup.activities.size)

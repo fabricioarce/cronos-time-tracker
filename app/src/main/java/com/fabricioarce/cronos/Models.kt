@@ -106,9 +106,11 @@ data class Preferences(
     val notification: Boolean = false,
 )
 
+internal const val BACKUP_VERSION = 2
+
 @Serializable
 data class Backup(
-    val version: Int = 1,
+    val version: Int = BACKUP_VERSION,
     val categories: List<Category> = emptyList(),
     val activities: List<Activity> = emptyList(),
     val sessions: List<Session> = emptyList(),

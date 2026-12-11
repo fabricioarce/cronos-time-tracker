@@ -90,6 +90,8 @@ class CronosViewModel(private val app: Application) : AndroidViewModel(app) {
             val input = checkNotNull(app.contentResolver.openInputStream(uri))
             try {
                 input.bufferedReader().use { BackupFiles.decode(it.readText()) }
+            } catch (error: UnsupportedBackupVersion) {
+                throw error
             } catch (error: IllegalArgumentException) {
                 throw IllegalArgumentException("La copia no es válida o no es compatible.", error)
             }

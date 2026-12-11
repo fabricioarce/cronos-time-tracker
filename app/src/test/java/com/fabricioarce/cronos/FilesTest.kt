@@ -2,6 +2,7 @@ package com.fabricioarce.cronos
 
 import java.io.StringWriter
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -55,7 +56,15 @@ class FilesTest {
 
     @Test fun readsOriginalBackupWithoutPauses() {
         val backup = BackupFiles.decode("""{"version":1,"categories":[],"activities":[],"sessions":[],"preferences":{}}""")
-        assertEquals(Backup(), backup)
+        assertEquals(Backup(version = 1), backup)
+        assertEquals(2, BackupFiles.decode(BackupFiles.encode(backup)).version)
+    }
+
+    @Test fun rejectsNewerBackupVersionBeforeReadingItsContents() {
+        val error = assertThrows(UnsupportedBackupVersion::class.java) {
+            BackupFiles.decode("""{"version":3}""")
+        }
+        assertEquals("La versión de la copia no es compatible.", error.message)
     }
 
     @Test fun backupRoundTripsCountersAndNotesAlongsidePausesButCsvOmitsCounters() {
