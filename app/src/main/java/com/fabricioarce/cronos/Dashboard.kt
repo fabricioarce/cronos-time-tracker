@@ -35,7 +35,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun Dashboard(document: Backup, stats: TimeStats, now: Long, model: CronosViewModel, openSettings: () -> Unit) {
+fun Dashboard(
+    document: Backup, stats: TimeStats, now: Long, model: CronosViewModel,
+    openSettings: () -> Unit, openCounters: () -> Unit,
+) {
     val today = stats.byDay(document.sessions, Period.DAY.range(stats.today, document.weekStart())).byActivity()
     val week = stats.byDay(document.sessions, Period.WEEK.range(stats.today, document.weekStart())).byActivity()
     val month = stats.byDay(document.sessions, Period.MONTH.range(stats.today, document.weekStart())).values.sum()
@@ -46,6 +49,9 @@ fun Dashboard(document: Backup, stats: TimeStats, now: Long, model: CronosViewMo
     Page {
         PageHeading("CRONOS  /  REGISTRO DE TIEMPO", "Tu tiempo", stats.today.formatted("EEEE, d 'de' MMMM")
             .replaceFirstChar { it.titlecase(spanish) }) {
+            FilledTonalIconButton(onClick = openCounters) {
+                Icon(counterIcon, "Contadores")
+            }
             FilledTonalIconButton(onClick = openSettings) {
                 Icon(Icons.Default.Settings, "Ajustes")
             }
@@ -110,6 +116,7 @@ fun Dashboard(document: Backup, stats: TimeStats, now: Long, model: CronosViewMo
                 activity.weeklyMinutes?.let { GoalBar("Meta semanal", week.getOrDefault(activity.id, 0), it) }
             }
         }
+        CountersSummary(document.counters, model, openCounters)
         SectionTitle("Distribución de hoy")
         Distribution(document.activities.mapNotNull { activity ->
             today[activity.id]?.let { Slice(activity.name, activity.color, it) }

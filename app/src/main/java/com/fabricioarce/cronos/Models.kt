@@ -62,6 +62,38 @@ data class SessionPause(
     val endTime: Long? = null,
 )
 
+@Serializable
+@Entity(tableName = "counters")
+data class Counter(
+    @PrimaryKey val id: String,
+    val name: String,
+    val value: Int,
+    val color: Long,
+    val createdAt: Long,
+    val order: Long,
+)
+
+@Serializable
+@Entity(
+    tableName = "counter_notes",
+    foreignKeys = [ForeignKey(
+        entity = Counter::class, parentColumns = ["id"], childColumns = ["counterId"],
+        onDelete = ForeignKey.CASCADE,
+    )],
+    indices = [Index("counterId")],
+)
+data class CounterNote(
+    @PrimaryKey val id: String,
+    val counterId: String,
+    val text: String,
+    val createdAt: Long,
+)
+
+internal const val COUNTER_NOTE_LIMIT = 200
+
+internal fun Counter.adjustedBy(delta: Int) =
+    copy(value = (value.toLong() + delta).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt())
+
 enum class AppTheme { SYSTEM, LIGHT, DARK }
 
 @Serializable
@@ -82,6 +114,8 @@ data class Backup(
     val sessions: List<Session> = emptyList(),
     val preferences: Preferences = Preferences(),
     val pauses: List<SessionPause> = emptyList(),
+    val counters: List<Counter> = emptyList(),
+    val counterNotes: List<CounterNote> = emptyList(),
 ) {
     val pausesBySession by lazy { pauses.groupBy { it.sessionId } }
 }

@@ -58,6 +58,32 @@ class FilesTest {
         assertEquals(Backup(), backup)
     }
 
+    @Test fun backupRoundTripsCountersAndNotesAlongsidePausesButCsvOmitsCounters() {
+        val backup = data.copy(
+            pauses = listOf(SessionPause("p", "s", 10_000, 20_000)),
+            counters = listOf(Counter("counter", "Problemas resueltos", 3, 0xFF42816C, 25_000, 0)),
+            counterNotes = listOf(CounterNote("note", "counter", "Practiqué grafos", 26_000)),
+        )
+        assertEquals(backup, BackupFiles.decode(BackupFiles.encode(backup)))
+        val output = StringWriter()
+        val sessionsOnly = StringWriter()
+        CsvFiles.write(backup, output)
+        CsvFiles.write(backup.copy(counters = emptyList(), counterNotes = emptyList()), sessionsOnly)
+        assertEquals(sessionsOnly.toString(), output.toString())
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsCounterNoteWithNoCounter() {
+        BackupFiles.validate(data.copy(counterNotes = listOf(CounterNote("note", "missing", "Texto", 0))))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsOversizeCounterNote() {
+        val counter = Counter("counter", "Problemas", 0, 0, 0, 0)
+        BackupFiles.validate(data.copy(counters = listOf(counter),
+            counterNotes = listOf(CounterNote("note", counter.id, "x".repeat(COUNTER_NOTE_LIMIT + 1), 0))))
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsOverlappingPauses() {
         BackupFiles.validate(data.copy(pauses = listOf(SessionPause("p", "s", 2_000, 4_000),

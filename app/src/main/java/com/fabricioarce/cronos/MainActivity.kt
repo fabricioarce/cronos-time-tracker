@@ -79,6 +79,19 @@ private val barChart = ImageVector.Builder("BarChart", 24.dp, 24.dp, 24f, 24f).a
     }
 }.build()
 
+internal val counterIcon = ImageVector.Builder("Counter", 24.dp, 24.dp, 24f, 24f).apply {
+    path(fill = SolidColor(Color.Black)) {
+        moveTo(5f, 5f); horizontalLineTo(19f); verticalLineTo(7f); horizontalLineTo(5f); close()
+        moveTo(5f, 11f); horizontalLineTo(19f); verticalLineTo(13f); horizontalLineTo(5f); close()
+        moveTo(8f, 2f); horizontalLineTo(10f); verticalLineTo(16f); horizontalLineTo(8f); close()
+        moveTo(14f, 2f); horizontalLineTo(16f); verticalLineTo(16f); horizontalLineTo(14f); close()
+        moveTo(5f, 19f); horizontalLineTo(19f); verticalLineTo(21f); horizontalLineTo(5f); close()
+    }
+}.build()
+
+private const val COUNTERS = "counters"
+private const val COUNTER_DETAILS = "counter/{id}"
+
 private enum class Screen(val label: String, val icon: ImageVector) {
     HOME("Inicio", Icons.Default.Home),
     STATS("Estadísticas", barChart),
@@ -169,15 +182,25 @@ private fun Cronos(model: CronosViewModel) {
             val stats = TimeStats(ZoneId.systemDefault(), now, document.pausesBySession)
             NavHost(nav, Screen.HOME.name, Modifier.padding(padding)) {
                 composable(Screen.HOME.name) {
-                    Dashboard(document, stats, now, model) {
-                        nav.navigate(Screen.SETTINGS.name) { launchSingleTop = true }
-                    }
+                    Dashboard(document, stats, now, model,
+                        openSettings = { nav.navigate(Screen.SETTINGS.name) { launchSingleTop = true } },
+                        openCounters = { nav.navigate(COUNTERS) { launchSingleTop = true } })
                 }
                 composable(Screen.STATS.name) { Statistics(document, stats) }
                 composable(Screen.CALENDAR.name) { CalendarScreen(document, stats) }
                 composable(Screen.GOALS.name) { Goals(document, stats) }
                 composable(Screen.SESSIONS.name) { Sessions(document, now, model) }
                 composable(Screen.SETTINGS.name) { Settings(document, model) { nav.popBackStack() } }
+                composable(COUNTERS) {
+                    Counters(document, model, { id -> nav.navigate("counter/${android.net.Uri.encode(id)}") }) {
+                        nav.popBackStack()
+                    }
+                }
+                composable(COUNTER_DETAILS) { entry ->
+                    val id = entry.arguments?.getString("id")
+                    CounterDetails(document.counters.firstOrNull { it.id == id },
+                        document.counterNotes.filter { it.counterId == id }, model) { nav.popBackStack() }
+                }
             }
         }
     }

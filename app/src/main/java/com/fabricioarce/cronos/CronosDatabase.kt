@@ -23,12 +23,18 @@ interface CronosDao {
     @Query("SELECT * FROM session_pauses ORDER BY startTime") suspend fun pauses(): List<SessionPause>
     @Query("SELECT * FROM session_pauses WHERE sessionId = :id ORDER BY startTime") suspend fun pauses(id: String): List<SessionPause>
     @Query("SELECT * FROM preferences WHERE id = 0") suspend fun preferences(): Preferences?
+    @Query("SELECT * FROM counters ORDER BY `order`, createdAt, id") suspend fun counters(): List<Counter>
+    @Query("SELECT * FROM counters WHERE id = :id") suspend fun counter(id: String): Counter?
+    @Query("SELECT MAX(`order`) FROM counters") suspend fun lastCounterOrder(): Long?
+    @Query("SELECT * FROM counter_notes ORDER BY createdAt DESC, id") suspend fun counterNotes(): List<CounterNote>
 
     @Upsert suspend fun save(value: Category)
     @Upsert suspend fun save(value: Activity)
     @Upsert suspend fun save(value: Session)
     @Upsert suspend fun save(value: SessionPause)
     @Upsert suspend fun save(value: Preferences)
+    @Upsert suspend fun save(value: Counter)
+    @Upsert suspend fun save(value: CounterNote)
 
     @Query("DELETE FROM categories WHERE id = :id") suspend fun deleteCategory(id: String)
     @Query("DELETE FROM activities WHERE id = :id") suspend fun deleteActivity(id: String)
@@ -37,6 +43,9 @@ interface CronosDao {
     @Query("DELETE FROM sessions") suspend fun clearSessions()
     @Query("DELETE FROM activities") suspend fun clearActivities()
     @Query("DELETE FROM categories") suspend fun clearCategories()
+    @Query("DELETE FROM counters WHERE id = :id") suspend fun deleteCounter(id: String)
+    @Query("DELETE FROM counter_notes WHERE id = :id") suspend fun deleteCounterNote(id: String)
+    @Query("DELETE FROM counters") suspend fun clearCounters()
 }
 
 private val migration1To2 = object : Migration(1, 2) {
@@ -51,7 +60,29 @@ private val migration1To2 = object : Migration(1, 2) {
     }
 }
 
-@Database(entities = [Category::class, Activity::class, Session::class, SessionPause::class, Preferences::class], version = 2)
+private val migration2To3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS counters (
+                id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, value INTEGER NOT NULL, color INTEGER NOT NULL,
+                createdAt INTEGER NOT NULL, `order` INTEGER NOT NULL
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS counter_notes (
+                id TEXT NOT NULL PRIMARY KEY, counterId TEXT NOT NULL, text TEXT NOT NULL, createdAt INTEGER NOT NULL,
+                FOREIGN KEY(counterId) REFERENCES counters(id) ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_counter_notes_counterId ON counter_notes(counterId)")
+    }
+}
+
+@Database(
+    entities = [Category::class, Activity::class, Session::class, SessionPause::class, Preferences::class,
+        Counter::class, CounterNote::class],
+    version = 3,
+)
 abstract class CronosDatabase : RoomDatabase() {
     abstract fun dao(): CronosDao
 
@@ -60,7 +91,7 @@ abstract class CronosDatabase : RoomDatabase() {
 
         fun get(context: Context): CronosDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, CronosDatabase::class.java, "cronos.db")
-                .addMigrations(migration1To2)
+                .addMigrations(migration1To2, migration2To3)
                 .build().also { instance = it }
         }
     }
@@ -68,12 +99,14 @@ abstract class CronosDatabase : RoomDatabase() {
 
 class CronosRepository(private val db: CronosDatabase) {
     private val dao = db.dao()
-    val documents = db.invalidationTracker.createFlow("categories", "activities", "sessions", "session_pauses", "preferences")
-        .map { snapshot() }
+    val documents = db.invalidationTracker.createFlow(
+        "categories", "activities", "sessions", "session_pauses", "preferences", "counters", "counter_notes",
+    ).map { snapshot() }
 
     suspend fun snapshot() = db.withTransaction {
         Backup(categories = dao.categories(), activities = dao.activities(), sessions = dao.sessions(),
-            preferences = dao.preferences() ?: Preferences(), pauses = dao.pauses())
+            preferences = dao.preferences() ?: Preferences(), pauses = dao.pauses(),
+            counters = dao.counters(), counterNotes = dao.counterNotes())
     }
 
     suspend fun saveCategory(value: Category) = dao.save(value)
@@ -81,6 +114,27 @@ class CronosRepository(private val db: CronosDatabase) {
     suspend fun deleteCategory(id: String) = dao.deleteCategory(id)
     suspend fun deleteActivity(id: String) = dao.deleteActivity(id)
     suspend fun deleteSession(id: String) = dao.deleteSession(id)
+    suspend fun deleteCounter(id: String) = dao.deleteCounter(id)
+    suspend fun deleteCounterNote(id: String) = dao.deleteCounterNote(id)
+
+    suspend fun saveCounter(id: String?, name: String, value: Int, color: Long, now: Long) = db.withTransaction {
+        require(name.isNotBlank() && value >= 0)
+        val existing = id?.let { requireNotNull(dao.counter(it)) }
+        val counter = existing?.copy(name = name, value = value, color = color)
+            ?: Counter(newId(), name, value, color, now, (dao.lastCounterOrder() ?: -1) + 1)
+        dao.save(counter)
+    }
+
+    suspend fun adjustCounter(id: String, delta: Int) = db.withTransaction {
+        val counter = dao.counter(id) ?: return@withTransaction
+        val updated = counter.adjustedBy(delta)
+        if (updated != counter) dao.save(updated)
+    }
+
+    suspend fun saveCounterNote(note: CounterNote) {
+        require(note.text.isNotBlank() && note.text.length <= COUNTER_NOTE_LIMIT)
+        dao.save(note)
+    }
 
     suspend fun saveSession(value: Session) = db.withTransaction {
         val end = value.endTime
@@ -144,10 +198,13 @@ class CronosRepository(private val db: CronosDatabase) {
             dao.clearSessions()
             dao.clearActivities()
             dao.clearCategories()
+            dao.clearCounters()
             backup.categories.forEach { dao.save(it) }
             backup.activities.forEach { dao.save(it) }
             backup.sessions.forEach { dao.save(it) }
             backup.pauses.forEach { dao.save(it) }
+            backup.counters.forEach { dao.save(it) }
+            backup.counterNotes.forEach { dao.save(it) }
             dao.save(backup.preferences)
         }
     }

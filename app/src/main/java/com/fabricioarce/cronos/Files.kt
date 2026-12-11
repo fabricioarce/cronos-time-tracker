@@ -54,6 +54,14 @@ object BackupFiles {
                 }
             }
         }
+        val counters = backup.counters.map { it.id }.toSet()
+        require(counters.size == backup.counters.size)
+        require(backup.counters.all { it.id.isNotBlank() && it.name.isNotBlank() && it.value >= 0 })
+        require(backup.counterNotes.map { it.id }.toSet().size == backup.counterNotes.size)
+        require(backup.counterNotes.all {
+            it.id.isNotBlank() && it.counterId in counters && it.text.isNotBlank() &&
+                it.text.length <= COUNTER_NOTE_LIMIT
+        })
     }
 }
 
