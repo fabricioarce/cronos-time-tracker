@@ -101,6 +101,8 @@ private enum class Screen(val label: String, val icon: ImageVector) {
     SETTINGS("Ajustes", Icons.Default.Settings),
 }
 
+private val bottomTabs = Screen.entries.filter { it != Screen.SETTINGS }
+
 private val light = lightColorScheme(
     primary = Color(0xFF246850), onPrimary = Color.White,
     primaryContainer = Color(0xFFCCEFDB), onPrimaryContainer = Color(0xFF143D31),
@@ -162,14 +164,15 @@ private fun Cronos(model: CronosViewModel) {
             snackbarHost = { SnackbarHost(notifications) },
             bottomBar = {
                 NavigationBar {
-                    Screen.entries.filter { it != Screen.SETTINGS }.forEach { screen ->
+                    bottomTabs.forEach { screen ->
                         NavigationBarItem(
                             selected = current?.destination?.route == screen.name,
                             onClick = {
+                                val from = nav.currentDestination?.route
                                 nav.navigate(screen.name) {
-                                    popUpTo(Screen.HOME.name) { saveState = true }
+                                    popUpTo(Screen.HOME.name) { saveState = bottomTabs.any { it.name == from } }
                                     launchSingleTop = true
-                                    restoreState = true
+                                    restoreState = screen != Screen.HOME
                                 }
                             },
                             icon = { Icon(screen.icon, contentDescription = null) },
