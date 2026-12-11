@@ -1,6 +1,8 @@
 package com.fabricioarce.cronos
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CounterTest {
@@ -15,5 +17,10 @@ class CounterTest {
     @Test fun doesNotOverflowMaximumValue() {
         val maximum = counter.copy(value = Int.MAX_VALUE)
         assertEquals(maximum, maximum.adjustedBy(1))
+    }
+
+    @Test fun doesNotOfferDemoDataWhenOnlyCountersExist() {
+        assertTrue(Backup().canSeedDemo)
+        assertFalse(Backup(counters = listOf(counter)).canSeedDemo)
     }
 }

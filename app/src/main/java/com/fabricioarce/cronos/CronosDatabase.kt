@@ -192,6 +192,10 @@ class CronosRepository(private val db: CronosDatabase) {
         dao.save(preferences)
     }
 
+    suspend fun seedDemo(backup: Backup) = db.withTransaction {
+        if (snapshot().canSeedDemo) restore(backup)
+    }
+
     suspend fun restore(backup: Backup) {
         BackupFiles.validate(backup)
         db.withTransaction {

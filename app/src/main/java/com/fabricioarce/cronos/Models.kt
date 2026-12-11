@@ -118,4 +118,5 @@ data class Backup(
     val counterNotes: List<CounterNote> = emptyList(),
 ) {
     val pausesBySession by lazy { pauses.groupBy { it.sessionId } }
+    val canSeedDemo get() = activities.isEmpty() && categories.isEmpty() && counters.isEmpty()
 }

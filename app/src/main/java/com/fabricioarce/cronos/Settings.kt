@@ -137,7 +137,7 @@ fun Settings(document: Backup, model: CronosViewModel, back: () -> Unit) {
                 Text("Restaurar copia JSON")
             }
         }
-        if (BuildConfig.DEBUG && document.activities.isEmpty() && document.categories.isEmpty()) {
+        if (BuildConfig.DEBUG && document.canSeedDemo) {
             Panel {
                 SectionTitle("Demostración")
                 Muted("Añade datos ficticios a una instalación vacía. Solo en la compilación de depuración.")

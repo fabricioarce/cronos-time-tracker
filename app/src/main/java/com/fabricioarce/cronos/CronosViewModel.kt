@@ -124,8 +124,6 @@ class CronosViewModel(private val app: Application) : AndroidViewModel(app) {
                     if (offset == 0 && index == 0) "Proyecto personal" else "")
             }
         }
-        if (repository.snapshot().activities.isEmpty()) {
-            repository.restore(Backup(categories = categories, activities = activities, sessions = sessions))
-        }
+        repository.seedDemo(Backup(categories = categories, activities = activities, sessions = sessions))
     }
 }
