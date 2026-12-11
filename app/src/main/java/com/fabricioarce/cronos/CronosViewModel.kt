@@ -57,6 +57,17 @@ class CronosViewModel(private val app: Application) : AndroidViewModel(app) {
     fun deleteActivity(id: String) = operate { repository.deleteActivity(id) }
     fun deleteSession(id: String) = operate { repository.deleteSession(id) }
     fun timer(activityId: String) = operate { repository.toggleTimer(activityId, System.currentTimeMillis()) }
+    fun pause(sessionId: String) = operate { repository.togglePause(sessionId, System.currentTimeMillis()) }
+    fun saveCounter(id: String?, name: String, value: Int, color: Long) = operate {
+        repository.saveCounter(id, name.trim(), value, color, System.currentTimeMillis())
+    }
+    fun adjustCounter(id: String, delta: Int) = operate { repository.adjustCounter(id, delta) }
+    fun deleteCounter(id: String) = operate { repository.deleteCounter(id) }
+    fun saveCounterNote(counterId: String, existing: CounterNote?, text: String) = operate {
+        repository.saveCounterNote(existing?.copy(text = text.trim())
+            ?: CounterNote(newId(), counterId, text.trim(), System.currentTimeMillis()))
+    }
+    fun deleteCounterNote(id: String) = operate { repository.deleteCounterNote(id) }
     fun preferences(change: (Preferences) -> Preferences) = operate {
         repository.updatePreferences(System.currentTimeMillis(), change)
     }
@@ -79,6 +90,8 @@ class CronosViewModel(private val app: Application) : AndroidViewModel(app) {
             val input = checkNotNull(app.contentResolver.openInputStream(uri))
             try {
                 input.bufferedReader().use { BackupFiles.decode(it.readText()) }
+            } catch (error: UnsupportedBackupVersion) {
+                throw error
             } catch (error: IllegalArgumentException) {
                 throw IllegalArgumentException("La copia no es válida o no es compatible.", error)
             }
@@ -113,8 +126,6 @@ class CronosViewModel(private val app: Application) : AndroidViewModel(app) {
                     if (offset == 0 && index == 0) "Proyecto personal" else "")
             }
         }
-        if (repository.snapshot().activities.isEmpty()) {
-            repository.restore(Backup(categories = categories, activities = activities, sessions = sessions))
-        }
+        repository.seedDemo(Backup(categories = categories, activities = activities, sessions = sessions))
     }
 }

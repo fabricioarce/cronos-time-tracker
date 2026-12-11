@@ -130,14 +130,14 @@ fun Settings(document: Backup, model: CronosViewModel, back: () -> Unit) {
         }
         Panel {
             SectionTitle("Datos locales")
-            Muted("El CSV contiene el historial. La copia JSON también guarda categorías, actividades y ajustes.")
+            Muted("El CSV contiene el historial. La copia JSON guarda todos los datos, incluidos los contadores y sus notas.")
             OutlinedButton(onClick = { csv.launch("cronos-${LocalDate.now()}.csv") }) { Text("Exportar CSV") }
             OutlinedButton(onClick = { json.launch("cronos-copia-${LocalDate.now()}.json") }) { Text("Exportar copia JSON") }
             OutlinedButton(onClick = { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) {
                 Text("Restaurar copia JSON")
             }
         }
-        if (BuildConfig.DEBUG && document.activities.isEmpty() && document.categories.isEmpty()) {
+        if (BuildConfig.DEBUG && document.canSeedDemo) {
             Panel {
                 SectionTitle("Demostración")
                 Muted("Añade datos ficticios a una instalación vacía. Solo en la compilación de depuración.")
@@ -157,7 +157,7 @@ fun Settings(document: Backup, model: CronosViewModel, back: () -> Unit) {
         AlertDialog(
             onDismissRequest = { incoming = null },
             title = { Text("¿Restaurar copia?") },
-            text = { Text("Se reemplazarán las actividades, categorías, sesiones y ajustes de este dispositivo.") },
+            text = { Text("La copia reemplazará todos los datos locales, incluidos los contadores y sus notas.") },
             confirmButton = { TextButton(onClick = { incoming = null; model.restore(uri) }) { Text("Restaurar") } },
             dismissButton = { TextButton(onClick = { incoming = null }) { Text("Cancelar") } },
         )

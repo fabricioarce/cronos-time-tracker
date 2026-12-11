@@ -3,23 +3,32 @@ package com.fabricioarce.cronos
 import java.io.Writer
 import java.time.Instant
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
+
+internal class UnsupportedBackupVersion : IllegalArgumentException("La versión de la copia no es compatible.")
 
 object BackupFiles {
     private val json = Json { prettyPrint = true; encodeDefaults = true; ignoreUnknownKeys = true }
 
-    fun encode(backup: Backup): String = json.encodeToString(backup)
+    fun encode(backup: Backup): String = json.encodeToString(backup.copy(version = BACKUP_VERSION))
 
     fun decode(source: String): Backup {
-        val root = json.parseToJsonElement(source)
-        val fields = root as? kotlinx.serialization.json.JsonObject
+        val fields = json.parseToJsonElement(source) as? JsonObject
+        (fields?.get("version") as? JsonPrimitive)?.intOrNull?.let(::validateVersion)
         require(fields != null && fields.keys.containsAll(
             setOf("version", "categories", "activities", "sessions", "preferences"),
         )) { "El archivo no es una copia de Cronos." }
         return json.decodeFromString<Backup>(source).also(::validate)
     }
 
+    private fun validateVersion(version: Int) {
+        if (version !in 1..BACKUP_VERSION) throw UnsupportedBackupVersion()
+    }
+
     fun validate(backup: Backup) {
-        require(backup.version == 1) { "La versión de la copia no es compatible." }
+        validateVersion(backup.version)
         val categories = backup.categories.map { it.id }.toSet()
         val activities = backup.activities.map { it.id }.toSet()
         require(categories.size == backup.categories.size && activities.size == backup.activities.size)
@@ -39,6 +48,29 @@ object BackupFiles {
             .values.all { it.size == 1 })
         require(backup.preferences.concurrent || backup.sessions.count { it.endTime == null } <= 1)
         require(backup.preferences.id == 0 && backup.preferences.weekStart in 1..7)
+        val sessions = backup.sessions.associateBy { it.id }
+        require(backup.pauses.map { it.id }.toSet().size == backup.pauses.size)
+        backup.pausesBySession.forEach { (id, pauses) ->
+            val session = requireNotNull(sessions[id])
+            var earliest = session.startTime
+            pauses.sortedBy { it.startTime }.forEachIndexed { index, pause ->
+                require(pause.id.isNotBlank() && pause.startTime >= earliest)
+                val end = pause.endTime
+                if (end == null) require(session.endTime == null && index == pauses.lastIndex)
+                else {
+                    require(end > pause.startTime && (session.endTime == null || end <= session.endTime))
+                    earliest = end
+                }
+            }
+        }
+        val counters = backup.counters.map { it.id }.toSet()
+        require(counters.size == backup.counters.size)
+        require(backup.counters.all { it.id.isNotBlank() && it.name.isNotBlank() && it.value >= 0 })
+        require(backup.counterNotes.map { it.id }.toSet().size == backup.counterNotes.size)
+        require(backup.counterNotes.all {
+            it.id.isNotBlank() && it.counterId in counters && it.text.isNotBlank() &&
+                it.text.length <= COUNTER_NOTE_LIMIT
+        })
     }
 }
 
@@ -50,16 +82,18 @@ object CsvFiles {
             output.write(values.joinToString(",", transform = ::escape))
             output.write("\r\n")
         }
-        row("Actividad", "Categoría", "Inicio (UTC)", "Fin (UTC)", "Duración (segundos)", "Nota")
+        row("Actividad", "Categoría", "Inicio (UTC)", "Fin (UTC)", "Duración (segundos)", "Nota", "Pausa (segundos)")
         backup.sessions.forEach { session ->
             val activity = activities[session.activityId]
+            val pauses = backup.pausesBySession[session.id].orEmpty()
             row(
                 activity?.name.orEmpty(),
                 categories[activity?.categoryId]?.name.orEmpty(),
                 Instant.ofEpochMilli(session.startTime).toString(),
                 session.endTime?.let { Instant.ofEpochMilli(it).toString() }.orEmpty(),
-                session.endTime?.let { ((it - session.startTime) / 1000).toString() }.orEmpty(),
+                session.endTime?.let { (session.activeMillis(pauses, it) / 1000).toString() }.orEmpty(),
                 session.note,
+                session.endTime?.let { (session.pausedMillis(pauses, it) / 1000).toString() }.orEmpty(),
             )
         }
     }

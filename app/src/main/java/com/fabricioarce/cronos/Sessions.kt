@@ -84,14 +84,20 @@ fun Sessions(document: Backup, now: Long, model: CronosViewModel) {
             items(group, key = { "session-${it.id}" }) { session ->
                 val activity = activities[session.activityId]
                 val active = session.endTime == null
+                val pauses = document.pausesBySession[session.id].orEmpty()
+                val paused = pauses.any { it.endTime == null }
+                val elapsed = session.activeMillis(pauses, now)
                 Panel {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         activity?.let { ActivityMark(it) }
                         Column(Modifier.weight(1f)) {
                             SectionTitle(activity?.name ?: "Actividad")
-                            Muted(if (active) "En curso · ${clock(now - session.startTime)}"
-                                else duration(session.endTime - session.startTime))
+                            Muted(when {
+                                paused -> "En pausa · ${clock(elapsed)}"
+                                active -> "En curso · ${clock(elapsed)}"
+                                else -> duration(elapsed)
+                            })
                         }
                         if (active) TextButton(onClick = { model.timer(session.activityId) }) { Text("Detener") }
                         else IconButton(onClick = { editing = session; showEditor = true }) {
@@ -102,13 +108,17 @@ fun Sessions(document: Backup, now: Long, model: CronosViewModel) {
                         }
                     }
                     Muted("${session.startTime.dateTime()} → ${session.endTime?.dateTime() ?: "Ahora"}")
+                    if (active) TextButton(onClick = { model.pause(session.id) }) {
+                        Text(if (paused) "Reanudar" else "Pausar")
+                    }
                     if (session.note.isNotBlank()) Text(session.note, maxLines = 3, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
     }
-    if (showEditor) SessionEditor(editing, document.activities, now, { showEditor = false }, model)
+    if (showEditor) SessionEditor(editing, document.pausesBySession[editing?.id].orEmpty(),
+        document.activities, now, { showEditor = false }, model)
     deleting?.let { session ->
         ConfirmDelete("¿Eliminar sesión?", "Se quitará del historial y de las estadísticas.", { deleting = null }) {
             model.deleteSession(session.id)
@@ -150,7 +160,10 @@ private fun DateTimeField(label: String, value: Long, onValue: (Long) -> Unit) {
 }
 
 @Composable
-private fun SessionEditor(session: Session?, activities: List<Activity>, now: Long, close: () -> Unit, model: CronosViewModel) {
+private fun SessionEditor(
+    session: Session?, pauses: List<SessionPause>, activities: List<Activity>, now: Long,
+    close: () -> Unit, model: CronosViewModel,
+) {
     var activityId by remember { mutableStateOf(session?.activityId ?: activities.firstOrNull()?.id) }
     var start by remember { mutableLongStateOf(session?.startTime ?: (now / 60_000 - 30) * 60_000) }
     var end by remember { mutableLongStateOf(session?.endTime ?: now / 60_000 * 60_000) }
@@ -165,6 +178,10 @@ private fun SessionEditor(session: Session?, activities: List<Activity>, now: Lo
                 DateTimeField("Inicio", start) { start = it }
                 DateTimeField("Fin", end) { end = it }
                 if (end <= start) Text("El fin debe ser posterior al inicio.", color = MaterialTheme.colorScheme.error)
+                if (session != null) {
+                    val pausedMillis = session.copy(startTime = start, endTime = end).pausedMillis(pauses, now)
+                    Muted("Tiempo en pausa: ${clock(pausedMillis)}")
+                }
                 OutlinedTextField(note, { note = it }, label = { Text("Nota (opcional)") }, maxLines = 3)
             }
         },

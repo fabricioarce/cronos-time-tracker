@@ -36,9 +36,33 @@ data class DateRange(val start: LocalDate, val endExclusive: LocalDate) {
 data class DayActivity(val date: LocalDate, val activityId: String)
 data class HourTotal(val hour: Int, val millis: Long)
 
+fun Session.pausedMillis(
+    pauses: List<SessionPause>, now: Long, from: Long = startTime, to: Long = endTime ?: now,
+): Long {
+    val start = maxOf(startTime, from)
+    val end = minOf(endTime ?: now, to)
+    return pauses.sumOf { pause ->
+        (minOf(end, pause.endTime ?: now) - maxOf(start, pause.startTime)).coerceAtLeast(0)
+    }
+}
+
+fun Session.activeMillis(
+    pauses: List<SessionPause>, now: Long, from: Long = startTime, to: Long = endTime ?: now,
+): Long {
+    val gross = (minOf(endTime ?: now, to) - maxOf(startTime, from)).coerceAtLeast(0)
+    return gross - pausedMillis(pauses, now, from, to)
+}
+
+fun SessionPause.clippedTo(start: Long, end: Long): SessionPause? {
+    val clippedStart = maxOf(startTime, start)
+    val clippedEnd = minOf(endTime ?: end, end)
+    return if (clippedEnd > clippedStart) copy(startTime = clippedStart, endTime = clippedEnd) else null
+}
+
 class TimeStats(
     private val zone: ZoneId,
     private val now: Long,
+    private val pausesBySession: Map<String, List<SessionPause>> = emptyMap(),
 ) {
     val today: LocalDate get() = localDate(now)
 
@@ -56,7 +80,8 @@ class TimeStats(
                 val date = localDate(cursor)
                 val next = minOf(stop, boundary(date.plusDays(1)))
                 val key = DayActivity(date, session.activityId)
-                result[key] = result.getOrDefault(key, 0) + next - cursor
+                val active = session.activeMillis(pausesBySession[session.id].orEmpty(), now, cursor, next)
+                if (active > 0) result[key] = result.getOrDefault(key, 0) + active
                 cursor = next
             }
         }
@@ -68,7 +93,7 @@ class TimeStats(
         return generateSequence(boundary(date)) { it + 3_600_000L }.takeWhile { it < end }.map { start ->
             val stop = minOf(start + 3_600_000L, end)
             val amount = sessions.sumOf { session ->
-                (minOf(stop, session.endTime ?: now) - maxOf(start, session.startTime)).coerceAtLeast(0)
+                session.activeMillis(pausesBySession[session.id].orEmpty(), now, start, stop)
             }
             HourTotal(Instant.ofEpochMilli(start).atZone(zone).hour, amount)
         }.toList()

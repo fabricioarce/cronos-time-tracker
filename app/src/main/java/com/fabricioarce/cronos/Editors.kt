@@ -51,7 +51,7 @@ fun <T> Choice(options: List<T>, label: String, current: String, caption: (T) ->
 }
 
 @Composable
-private fun ColorPicker(color: Long, onColor: (Long) -> Unit) {
+internal fun ColorPicker(color: Long, onColor: (Long) -> Unit) {
     val names = listOf("Verde", "Azul", "Morado", "Naranja", "Rosa", "Oliva", "Turquesa", "Marrón")
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Muted("Color")
